@@ -4,7 +4,7 @@ namespace PlcBackendApi.Interfaces
 {
     public interface IPlcService
     {
-        public Stb_Weight ReadMachineData();
+        public Task<Stb_Weight> ReadMachineData();
         
         public bool WriteCommand(string command);
     }

@@ -36,11 +36,10 @@ namespace PlcBackendApi.Services
                         var plcService = scope.ServiceProvider.GetRequiredService<IPlcService>();
                         
 
-                        var res = plcService.ReadMachineData();
-                        
+                        var res = await plcService.ReadMachineData();
                         if (Math.Abs(res.Value - _lastValue) > 0.01f)
                         {
-                            Console.WriteLine("run here" + res.Value);
+
                             _logger.LogInformation($"[CHANGE DETECTED] {_lastValue} -> {res.Value}");
                             var logEntry = new Stb_Weight
                             {
@@ -67,7 +66,7 @@ namespace PlcBackendApi.Services
                 }
 
                 // Nghỉ 0.5 giây
-                await Task.Delay(500, stoppingToken);
+                await Task.Delay(1000, stoppingToken);
             }
         }
     }
