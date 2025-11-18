@@ -14,7 +14,7 @@ namespace PlcBackendApi.Services
     {
         private readonly IServiceScopeFactory _scopeFactory;
         private readonly ILogger<PlcMonitorWorker> _logger;
-        private float _lastValue = -9999;
+        private float _lastValue = float.MinValue;
 
         public PlcMonitorWorker(IServiceScopeFactory scopeFactory, ILogger<PlcMonitorWorker> logger)
         {
@@ -24,7 +24,7 @@ namespace PlcBackendApi.Services
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
-            _logger.LogInformation("--- WORKER STARTED ---");
+            _logger.LogInformation("--- PLC Monitor Worker STARTED ---");
 
             while (!stoppingToken.IsCancellationRequested)
             {
@@ -34,40 +34,52 @@ namespace PlcBackendApi.Services
                     {
                         var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
                         var plcService = scope.ServiceProvider.GetRequiredService<IPlcService>();
-                        
 
                         var res = await plcService.ReadMachineData();
-                        if (Math.Abs(res.Value - _lastValue) > 0.01f)
+
+                        if (res == null)
                         {
-
-                            _logger.LogInformation($"[CHANGE DETECTED] {_lastValue} -> {res.Value}");
-                            var logEntry = new Stb_Weight
-                            {
-                                MachineId = "Weight_Line13",
-                                Value = res.Value,
-                                Timestamp = DateTime.Now,
-                                CreatedAt = DateTime.Now
-                            };
-
-                            dbContext.Stb_Weight.Add(logEntry);
-                            await dbContext.SaveChangesAsync(stoppingToken);
-                            
-                            _lastValue = res.Value;
+                            _logger.LogWarning("PLC returned null Stb_Weight.");
                         }
-                        else 
-{
-    Console.WriteLine($"[BỎ QUA] Giá trị ổn định: {_lastValue} (Không lưu)");
-}
+                        else if (float.IsNaN(res.Value))
+                        {
+                            _logger.LogWarning($"PLC returned invalid/NaN value. MachineId={res.MachineId}");
+                        }
+                        else
+                        {
+                            if (Math.Abs(res.Value - _lastValue) > 0.01f)
+                            {
+                                _logger.LogInformation($"[CHANGE DETECTED] {_lastValue} -> {res.Value}");
+
+                                var logEntry = new Stb_Weight
+                                {
+                                    MachineId = res.MachineId ?? "Weight_Line13",
+                                    Value     = res.Value,
+                                    Timestamp = DateTime.Now,
+                                    CreatedAt = DateTime.Now
+                                };
+
+                                dbContext.Stb_Weight.Add(logEntry);
+                                await dbContext.SaveChangesAsync(stoppingToken);
+
+                                _lastValue = res.Value;
+                            }
+                            else
+                            {
+Console.WriteLine($"[BỎ QUA] Giá trị ổn định: {_lastValue} (Không lưu)");
+                            }
+                        }
                     }
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogError($"Worker Error: {ex.Message}");
+                    _logger.LogError(ex, "Worker Error");
                 }
-
-                // Nghỉ 0.5 giây
+                // Nghỉ 1s
                 await Task.Delay(1000, stoppingToken);
             }
+
+            _logger.LogInformation("--- PLC Monitor Worker STOPPED ---");
         }
     }
 }
