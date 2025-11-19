@@ -7,6 +7,8 @@ using System.Threading.Tasks;
 using PlcBackendApi.Interfaces;
 using PlcBackendApi.Entities;
 using PlcBackendApi.Data;
+using PlcBackendApi.Hubs;
+using Microsoft.AspNetCore.SignalR;
 
 namespace PlcBackendApi.Services 
 {
@@ -14,12 +16,14 @@ namespace PlcBackendApi.Services
     {
         private readonly IServiceScopeFactory _scopeFactory;
         private readonly ILogger<PlcMonitorWorker> _logger;
+        private readonly IHubContext<PlcHub> _hubContext;
         private float _lastValue = float.MinValue;
 
-        public PlcMonitorWorker(IServiceScopeFactory scopeFactory, ILogger<PlcMonitorWorker> logger)
+        public PlcMonitorWorker(IServiceScopeFactory scopeFactory, ILogger<PlcMonitorWorker> logger,IHubContext<PlcHub> hubContext)
         {
             _scopeFactory = scopeFactory;
             _logger = logger;
+            _hubContext = hubContext;
         }
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -61,6 +65,16 @@ namespace PlcBackendApi.Services
 
                                 dbContext.Stb_Weight.Add(logEntry);
                                 await dbContext.SaveChangesAsync(stoppingToken);
+                                await _hubContext.Clients.All.SendAsync("weightUpdated", new 
+                            {
+                                id = logEntry.Id,
+                                machineId = logEntry.MachineId,
+                                value = logEntry.Value,
+                                unit = "g",
+                                createdAt = logEntry.CreatedAt
+                            });
+
+                            _logger.LogInformation($"[SIGNALR SENT] {_lastValue} -> {res.Value}");
 
                                 _lastValue = res.Value;
                             }

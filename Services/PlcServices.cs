@@ -21,10 +21,11 @@ namespace PlcBackendApi.Services
         {
             _ipAddress = config["PlcSettings:IpAddress"];
             var portString = config["PlcSettings:Port"];
-            _port = string.IsNullOrEmpty(portString) ? 6000 : int.Parse(portString);
+            _port = string.IsNullOrEmpty(portString) ? 6008 : int.Parse(portString);
 
             _plc = new McpX(_ipAddress, _port, isAscii: true, isUdp: false);
         }
+
 
         public Task<Stb_Weight> ReadMachineData()
         {
@@ -51,30 +52,6 @@ namespace PlcBackendApi.Services
                 };
 
                 return Task.FromResult(errorResult);
-            }
-        }
-
-        public bool WriteCommand(string command)
-        {
-            try
-            {
-                switch (command)
-                {
-                    case "START":
-                        _plc.Write<short>(Prefix.D, "200", 1);
-                        return true;
-
-                    case "STOP":
-                        _plc.Write<short>(Prefix.D, "200", 0);
-                        return true;
-
-                    default:
-                        return false;
-                }
-            }
-            catch
-            {
-                return false;
             }
         }
 
