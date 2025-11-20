@@ -7,12 +7,13 @@ using PlcBackendApi.Interfaces;
 // McpX
 using McpXLib;
 using McpXLib.Enums;
+using MCProtocol;
 
 namespace PlcBackendApi.Services
 {
     public class MitsubishiPlcService : IPlcService, IDisposable
     {
-        private readonly McpX _plc;
+        private readonly Mitsubishi.McProtocolTcp _plc;
         private readonly string _ipAddress;
         private readonly int _port;
         private bool _disposed;
@@ -23,24 +24,26 @@ namespace PlcBackendApi.Services
             var portString = config["PlcSettings:Port"];
             _port = string.IsNullOrEmpty(portString) ? 6008 : int.Parse(portString);
 
-            _plc = new McpX(_ipAddress, _port, isAscii: true, isUdp: false);
+            _plc = new Mitsubishi.McProtocolTcp(_ipAddress, _port, Mitsubishi.McFrame.MC3E);
         }
 
 
-        public Task<Stb_Weight> ReadMachineData()
+        public async Task<Stb_Weight> ReadMachineData()
         {
             try
             {
-                float weight = _plc.Read<float>(Prefix.D, "8280");
+                PLCData<float> data =  new PLCData<float>(Mitsubishi.PlcDeviceType.D,8280,1);
+                data.ReadData();
+                float weight = data[0];
 
                 var result = new Stb_Weight
                 {
                     MachineId = "Weight_Line13",
-                    Value     = weight,
+                    Value = weight,
                     Timestamp = DateTime.Now
                 };
 
-                return Task.FromResult(result);
+                return result;
             }
             catch (Exception ex)
             {
@@ -51,7 +54,7 @@ namespace PlcBackendApi.Services
                     Timestamp = DateTime.Now
                 };
 
-                return Task.FromResult(errorResult);
+                return errorResult;
             }
         }
 
